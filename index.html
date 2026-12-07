@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>What the premise is worth — Team 6</title>
+<meta name="claude:search" content="An interactive demo for a graduate NLP project on natural language inference. A viewer picks a premise/hypothesis pair and sees what two models predicted: one that read both texts and one trained on the hypothesis alone, with the premise shown redacted. Used to demonstrate annotation artifacts in MultiNLI.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,600;1,400&family=Archivo:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light;
+  --paper:#e7ecf1;
+  --surface:#ffffff;
+  --ink:#16222e;
+  --ink-soft:#5a6a78;
+  --rule:#c2ced9;
+  --rule-soft:#dbe3ea;
+  --ent:#1f6b52;
+  --neu:#7d6a37;
+  --con:#9c3744;
+  --ent-bg:#dcebe4;
+  --neu-bg:#efe7d2;
+  --con-bg:#f3dcdf;
+  --redact:#16222e;
+  box-sizing:border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --paper:#121a21;
+    --surface:#1b252e;
+    --ink:#e4eaf0;
+    --ink-soft:#93a3b1;
+    --rule:#33434f;
+    --rule-soft:#263340;
+    --ent:#6cc3a1;
+    --neu:#cbb473;
+    --con:#e38b96;
+    --ent-bg:#1c3a30;
+    --neu-bg:#39321c;
+    --con-bg:#3c2229;
+    --redact:#e4eaf0;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --paper:#121a21; --surface:#1b252e; --ink:#e4eaf0; --ink-soft:#93a3b1;
+  --rule:#33434f; --rule-soft:#263340;
+  --ent:#6cc3a1; --neu:#cbb473; --con:#e38b96;
+  --ent-bg:#1c3a30; --neu-bg:#39321c; --con-bg:#3c2229; --redact:#e4eaf0;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top: env(safe-area-inset-top, 0px)}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:'Archivo',system-ui,sans-serif;
+  font-size:16px; line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1020px; margin:0 auto; padding:28px 20px 64px}
+
+header{margin-bottom:22px}
+h1{
+  font-family:'Spectral',Georgia,serif;
+  font-weight:600; font-size:clamp(26px,4.2vw,38px);
+  margin:0 0 6px; letter-spacing:-.015em; line-height:1.15;
+}
+.sub{color:var(--ink-soft); font-size:14.5px; max-width:62ch; margin:0}
+
+
+.controls{
+  display:flex; flex-wrap:wrap; gap:7px;
+  margin:26px 0 12px; align-items:center;
+}
+.controls .lbl{font-size:13px; color:var(--ink-soft); margin-right:4px}
+button.filter{
+  font:inherit; font-size:13px; padding:5px 11px;
+  background:transparent; color:var(--ink-soft);
+  border:1px solid var(--rule); border-radius:2px; cursor:pointer;
+}
+button.filter:hover{border-color:var(--ink-soft); color:var(--ink)}
+button.filter[aria-pressed="true"]{
+  background:var(--ink); color:var(--surface); border-color:var(--ink);
+}
+button.filter:focus-visible,li:focus-visible{outline:2px solid var(--ink); outline-offset:2px}
+
+.list{
+  border:1px solid var(--rule); background:var(--surface);
+  max-height:260px; overflow-y:auto;
+}
+.list ul{list-style:none; margin:0; padding:0}
+.list li{
+  display:flex; gap:12px; align-items:baseline;
+  padding:9px 13px; cursor:pointer;
+  border-bottom:1px solid var(--rule-soft);
+  font-family:'Spectral',Georgia,serif; font-size:15px;
+}
+.list li:last-child{border-bottom:none}
+.list li:hover{background:var(--paper)}
+.list li[aria-selected="true"]{background:var(--paper); box-shadow:inset 3px 0 0 var(--ink)}
+.genre{
+  flex:0 0 auto; font-family:'Archivo',sans-serif; font-size:11.5px;
+  color:var(--ink-soft); min-width:74px;
+}
+.htext{flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.count{margin:9px 0 0; font-size:12.5px; color:var(--ink-soft)}
+
+.card{margin-top:30px; border:1px solid var(--rule); background:var(--surface)}
+.pairs{padding:20px 22px; border-bottom:1px solid var(--rule)}
+.row{display:flex; gap:14px; margin-bottom:13px}
+.row:last-child{margin-bottom:0}
+.rowkey{
+  flex:0 0 76px; font-size:12px; color:var(--ink-soft);
+  padding-top:5px; letter-spacing:.01em;
+}
+.rowval{
+  flex:1 1 auto; font-family:'Spectral',Georgia,serif;
+  font-size:17px; line-height:1.55; max-width:72ch;
+}
+.gold{display:flex; align-items:center; gap:9px; margin-top:16px; padding-top:14px; border-top:1px solid var(--rule-soft)}
+.goldkey{font-size:12px; color:var(--ink-soft)}
+
+.models{display:grid; grid-template-columns:1fr 1fr}
+.model{padding:20px 22px}
+.model:first-child{border-right:1px solid var(--rule)}
+.mname{font-size:14px; font-weight:600; margin:0 0 3px}
+.msees{font-size:12.5px; color:var(--ink-soft); margin:0 0 15px}
+
+.input{margin-bottom:16px}
+.ikey{font-size:11.5px; color:var(--ink-soft); margin-bottom:4px}
+.ival{
+  font-family:'Spectral',Georgia,serif; font-size:14px; line-height:1.5;
+  color:var(--ink);
+}
+.ival.redacted{
+  position:relative; color:transparent; user-select:none;
+  background:var(--redact); border-radius:1px;
+}
+.ival.redacted::after{
+  content:'premise withheld';
+  position:absolute; inset:0;
+  display:flex; align-items:center; justify-content:center;
+  font-family:'Archivo',sans-serif; font-size:11.5px; letter-spacing:.04em;
+  color:var(--surface);
+}
+
+.verdict{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+.chip{
+  display:inline-block; padding:4px 11px; border-radius:2px;
+  font-size:13.5px; font-weight:600; white-space:nowrap;
+}
+.chip.ent{background:var(--ent-bg); color:var(--ent)}
+.chip.neu{background:var(--neu-bg); color:var(--neu)}
+.chip.con{background:var(--con-bg); color:var(--con)}
+.mark{font-size:13px; font-weight:500}
+.mark.ok{color:var(--ent)}
+.mark.no{color:var(--con)}
+
+.readout{
+  padding:15px 22px; border-top:1px solid var(--rule);
+  font-size:14px; color:var(--ink-soft); line-height:1.5;
+}
+.readout strong{color:var(--ink); font-weight:600}
+
+.empty{padding:34px 22px; color:var(--ink-soft); font-size:14.5px}
+footer{margin-top:34px; font-size:12.5px; color:var(--ink-soft); line-height:1.6}
+
+@media (max-width:640px){
+  .models{grid-template-columns:1fr}
+  .model:first-child{border-right:none; border-bottom:1px solid var(--rule)}
+  .row{flex-direction:column; gap:3px}
+  .rowkey{flex:none; padding-top:0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>What the premise is worth</h1>
+  <p class="sub">Two models, same pair. One read the premise and the hypothesis. The other was trained on the hypothesis alone. Pick an example and see where they split.</p>
+</header>
+
+
+<div class="controls" role="group" aria-label="Filter examples">
+  <span class="lbl">Show</span>
+  <button class="filter" data-case="all" aria-pressed="true">All</button>
+  <button class="filter" data-case="probe_right_full_wrong" aria-pressed="false">Premise misled it</button>
+  <button class="filter" data-case="full_right_probe_wrong" aria-pressed="false">Premise did the work</button>
+  <button class="filter" data-case="both_right" aria-pressed="false">Both right</button>
+  <button class="filter" data-case="both_wrong" aria-pressed="false">Both wrong</button>
+</div>
+
+<div class="list"><ul id="list" role="listbox" aria-label="Examples"></ul></div>
+<p class="count" id="count"></p>
+
+<div class="card" id="card"><div class="empty">Pick an example above.</div></div>
+
+<footer>
+  Predictions are the saved outputs of our fine-tuned DistilBERT and its hypothesis-only probe on the matched validation split. Nothing here is generated live.<br>
+  Demo interface built with AI assistance; the system itself is the project notebooks.
+</footer>
+
+</div>
+
+<script>
+const SAMPLE = {"labels":["entailment","neutral","contradiction"],"split":"dev_matched","examples":[{"id":"dev_matched_006603","premise":"oh boy it the i think it's like one or the other isn't it i mean you either","hypothesis":"I think it's one or the other kind of shirt.","genre":"telephone","gold":1,"full":1,"probe":0,"case":"full_right_probe_wrong"},{"id":"dev_matched_004302","premise":"(As the old saying goes, If you can't figure out who the fool is at the poker table, it's probably you. ","hypothesis":"If you can't figure out who the fool playing is, it's probably you.","genre":"travel","gold":0,"full":0,"probe":1,"case":"full_right_probe_wrong"},{"id":"dev_matched_001810","premise":"huh-uh i don't even want to go anywhere yeah that's about it","hypothesis":"I prefer not to travel.","genre":"telephone","gold":0,"full":1,"probe":2,"case":"both_wrong"},{"id":"dev_matched_003482","premise":"Starting from Scratch","hypothesis":"Beginning again.","genre":"travel","gold":0,"full":2,"probe":0,"case":"probe_right_full_wrong"},{"id":"dev_matched_006598","premise":"A spark of annoyance lit Lincoln's eyes; the smallest hint of Natalia's Russian fire.","hypothesis":"Lincoln wanted to kill Natalia with his bare hands in that precise moment.","genre":"fiction","gold":1,"full":1,"probe":1,"case":"both_right"},{"id":"dev_matched_009323","premise":"hey it's reaching all over","hypothesis":"It has covered the majority of the space.","genre":"telephone","gold":1,"full":1,"probe":0,"case":"full_right_probe_wrong"},{"id":"dev_matched_004299","premise":"yeah right right yeah i know i uh i remember my college days  and having to do that too","hypothesis":"I didn't have to do that once I left college.","genre":"telephone","gold":1,"full":2,"probe":1,"case":"probe_right_full_wrong"},{"id":"dev_matched_001847","premise":"yeah because it like i i think i've seen those before but i don't remember what they look like","hypothesis":"I think I've seen them outside before but it's been a long time so I'm not sure what they look like.","genre":"telephone","gold":1,"full":1,"probe":1,"case":"both_right"},{"id":"dev_matched_006437","premise":"Strange as it may seem to the typical household, capital gains on its existing assets do not contribute to saving as measured in NIPA.","hypothesis":"The increased equity of a house may not be considered as savings by NIPA.","genre":"government","gold":0,"full":1,"probe":0,"case":"probe_right_full_wrong"},{"id":"dev_matched_006990","premise":"i don't understand that i thought that he was always a good player","hypothesis":"I always considered him to be a terrible player. ","genre":"telephone","gold":2,"full":2,"probe":2,"case":"both_right"},{"id":"dev_matched_000020","premise":"you want to punch the button and go","hypothesis":"You don't want to push the button lightly, but rather punch it hard.","genre":"telephone","gold":1,"full":1,"probe":1,"case":"both_right"},{"id":"dev_matched_007652","premise":"but i think let's see the teams that were there last year were see somebody from California i don't even know who won the pennant last year","hypothesis":"I am in the dark as to who won the pennant last year","genre":"telephone","gold":0,"full":1,"probe":0,"case":"probe_right_full_wrong"},{"id":"dev_matched_002102","premise":"you'd be crazy if you trust them but anyway call it what is it McCarthyism no  i'm not like that i just got enough common sense that nope to you come repent make a world apology for all the wrongs that you've done and yeah we've done wrongs but we've not done near the atrocities they've done and we need to maybe do that also you know","hypothesis":"I am glad we have opened up our borders and are offering help to our neighbors in need.","genre":"telephone","gold":2,"full":2,"probe":1,"case":"full_right_probe_wrong"},{"id":"dev_matched_001343","premise":"This one-at-a-time, uncoordinated series of regulatory requirements for the power industry is not the optimal approach for the environment, the power generation sector, or American consumers.","hypothesis":"It is not the optimal approach.","genre":"government","gold":0,"full":0,"probe":2,"case":"full_right_probe_wrong"},{"id":"dev_matched_005356","premise":"Criminal discovered in last chapter. ","hypothesis":"Criminal discovered in the last part.","genre":"fiction","gold":0,"full":0,"probe":0,"case":"both_right"},{"id":"dev_matched_005089","premise":"Duke William returned from his conquest of England to attend the consecration of Notre-Dame in 1067.","hypothesis":"Duke William conquered England before attending the consecration of Notre-Dame.","genre":"travel","gold":0,"full":0,"probe":2,"case":"full_right_probe_wrong"},{"id":"dev_matched_009682","premise":"i ripped the ligaments in my right ankle","hypothesis":"i narrowly avoided injuring my right ankle, luckily","genre":"telephone","gold":2,"full":2,"probe":1,"case":"full_right_probe_wrong"},{"id":"dev_matched_008810","premise":"Local residents will tell you where to find them.","hypothesis":"You'll need to buy a map in advance of arrival to find them.","genre":"travel","gold":2,"full":1,"probe":1,"case":"both_wrong"},{"id":"dev_matched_003857","premise":"Jon saw him ride into the smoke.","hypothesis":"He rode off into the smoke as Jon watched.","genre":"fiction","gold":0,"full":0,"probe":0,"case":"both_right"},{"id":"dev_matched_005720","premise":"It was here in 1952 that King Farouk signed his abdication before boarding his yacht for exile in Italy.","hypothesis":"King Farouk was exiled to Italy, and signed his abdication in 1952.","genre":"travel","gold":0,"full":0,"probe":2,"case":"full_right_probe_wrong"},{"id":"dev_matched_003878","premise":"An important early material, obsidian, was discovered on the island of Milos.","hypothesis":"They discovered obsidian on Milos and took it back with them.","genre":"travel","gold":1,"full":1,"probe":0,"case":"full_right_probe_wrong"},{"id":"dev_matched_001737","premise":"Clearly, yes.","hypothesis":"Obviously, the answer is yes. ","genre":"slate","gold":0,"full":1,"probe":0,"case":"probe_right_full_wrong"},{"id":"dev_matched_008169","premise":"Sales of goods and services in undercover operations.","hypothesis":"Goods and Services are sold by undercover agents..","genre":"government","gold":0,"full":0,"probe":1,"case":"full_right_probe_wrong"},{"id":"dev_matched_002809","premise":"and they're illegal so i don't think it would do us any good to outlaw them all together","hypothesis":"Outlawing guns like that probably wouldn't do any good.","genre":"telephone","gold":0,"full":1,"probe":1,"case":"both_wrong"},{"id":"dev_matched_001654","premise":"looking at that and you know and if it's if it's funny or if it keeps my interest if it's exciting i'll watch it if not i don't and times that i saw that or pieces of that it wasn't any it wasn't great Thirty Something i watched a few times because there was a few good episodes and then after that it it i just lost interest in it","hypothesis":"I've never watched Thirty Something because none of the episodes were any good.","genre":"telephone","gold":2,"full":2,"probe":2,"case":"both_right"},{"id":"dev_matched_006639","premise":"But anyway, never underestimate the power of hypocrisy.","hypothesis":"The power of hypocrisy shouldn't be underestimated.","genre":"slate","gold":0,"full":0,"probe":1,"case":"full_right_probe_wrong"},{"id":"dev_matched_003476","premise":"Generally, data collection and analysis are concurrent and interactive-that is, yoked in case study methods.","hypothesis":"Data collection and analysis aren't concurrent","genre":"government","gold":2,"full":2,"probe":2,"case":"both_right"},{"id":"dev_matched_001608","premise":"to do it before you know before it gets hot and one time last year i remember we were planning on doing that and it was eighty degrees even then","hypothesis":"Last year we planned to do that during winter and it was nice and cold. ","genre":"telephone","gold":1,"full":2,"probe":1,"case":"probe_right_full_wrong"},{"id":"dev_matched_003260","premise":"Finally the woman opened her eyes feebly.","hypothesis":"She kept her eyes firmly closed. ","genre":"fiction","gold":2,"full":2,"probe":2,"case":"both_right"},{"id":"dev_matched_005681","premise":"You can count on me, if necessary, for one million dollars.","hypothesis":"I'm good for two million dollars.","genre":"fiction","gold":2,"full":2,"probe":0,"case":"full_right_probe_wrong"},{"id":"dev_matched_001051","premise":"You did not understand that he believed Mademoiselle Cynthia guilty of the crime?","hypothesis":"He believed Mademoiselle Cynthia guiltyand you were unaware?","genre":"fiction","gold":0,"full":1,"probe":0,"case":"probe_right_full_wrong"},{"id":"dev_matched_001779","premise":"Asked about abortion the other day on CNN, Republican National Committee Chairman Jim Nicholson also invoked what is apparently the party-line  inclusive party.","hypothesis":"The Republican National Committee Chairman freelanced on the topic of abortion when asked about it on CNN instead of reiterating the party-line.","genre":"slate","gold":2,"full":2,"probe":1,"case":"full_right_probe_wrong"},{"id":"dev_matched_005907","premise":"But he said he thought the Ledfords understood they could qualify only if he put down a stated income, typically an undocumented business income that raises the borrower's interest rate. ","hypothesis":"He believed they could only qualify with a stated income.","genre":"government","gold":0,"full":0,"probe":2,"case":"full_right_probe_wrong"},{"id":"dev_matched_007296","premise":"Oh, yes, sir. Dorcas was looking very curiously at him and, to tell the truth, so was I. ","hypothesis":"He was not the only person that has made us curious.","genre":"fiction","gold":1,"full":1,"probe":0,"case":"full_right_probe_wrong"},{"id":"dev_matched_009018","premise":"We're no nearer to finding Tuppence, and NEXT SUNDAY IS THE 29TH!\"","hypothesis":"If we don't find her soon, she might be left for dead.","genre":"fiction","gold":1,"full":1,"probe":1,"case":"both_right"},{"id":"dev_matched_009448","premise":"Rather, kids today are not only little bundles of joy but also are perhaps the ultimate symbols of worldly success and status.","hypothesis":"While kids today are symbols of success and status, and their parents are too. ","genre":"slate","gold":1,"full":1,"probe":0,"case":"full_right_probe_wrong"},{"id":"dev_matched_006901","premise":"The WP says that the Paula Jones trial judge has had an interesting prior run-in with Bill Clinton.","hypothesis":"The judge threw the book at him.","genre":"slate","gold":1,"full":2,"probe":2,"case":"both_wrong"},{"id":"dev_matched_001352","premise":"eThe number of deletions was negligible.","hypothesis":"The huge number of deletions caused a ruckus.","genre":"government","gold":2,"full":2,"probe":1,"case":"full_right_probe_wrong"},{"id":"dev_matched_001699","premise":"from from personal parties or from these uh phone answering phone uh commercial things","hypothesis":"Is it from personal parties or the phone answering things?","genre":"telephone","gold":0,"full":0,"probe":0,"case":"both_right"},{"id":"dev_matched_003869","premise":"yeah yeah yeah well because that's the way they they might seem outwardly but boy there's a lots going on in there","hypothesis":"There is another layer to the surface.","genre":"telephone","gold":0,"full":1,"probe":0,"case":"probe_right_full_wrong"},{"id":"dev_matched_003380","premise":"i'll listen  and agree with what i think sounds right","hypothesis":"I will agree with whatever I think sounds right.","genre":"telephone","gold":0,"full":0,"probe":1,"case":"full_right_probe_wrong"},{"id":"dev_matched_005374","premise":"Today it is the effects of pollution that are taking their toll on Agra's monuments.","hypothesis":"Nowadays there is so much pollution that Agra has had to take measures to protect its monuments.","genre":"travel","gold":1,"full":0,"probe":1,"case":"probe_right_full_wrong"},{"id":"dev_matched_007389","premise":"and uh my daughter gets irate when i when i do that because you know she's a teenager","hypothesis":"My daughter does sometimes have reason to be upset.","genre":"telephone","gold":1,"full":1,"probe":0,"case":"full_right_probe_wrong"},{"id":"dev_matched_006796","premise":"The rise of the British Empire in India had begun.","hypothesis":"It started the rise of the British Empire in India in 1910.","genre":"travel","gold":1,"full":1,"probe":0,"case":"full_right_probe_wrong"},{"id":"dev_matched_003914","premise":"Emeralds? ","hypothesis":"Diamonds?","genre":"fiction","gold":2,"full":0,"probe":2,"case":"probe_right_full_wrong"},{"id":"dev_matched_002246","premise":"He celebrated the fact by announcing that the capital would be moved from Calcutta to a whole new city to be built in Delhi.","hypothesis":"The capital has never moved locations in its history. ","genre":"travel","gold":2,"full":2,"probe":2,"case":"both_right"},{"id":"dev_matched_004266","premise":"The Ovitz deal, however, contained none of these goodies.","hypothesis":"The Ovitz deal contained all of these goodies.","genre":"slate","gold":2,"full":2,"probe":1,"case":"full_right_probe_wrong"},{"id":"dev_matched_002254","premise":"I leap!\" And, in very truth, run and leap he did, gambolling wildly down the stretch of lawn outside the long window. ","hypothesis":"The man yelled that he would sit down, and sit down he did.","genre":"fiction","gold":2,"full":2,"probe":0,"case":"full_right_probe_wrong"},{"id":"dev_matched_008586","premise":"His politeness sounded strange coming from a desert nomad.","hypothesis":"The desert nomad was as nasty as always.","genre":"fiction","gold":2,"full":1,"probe":2,"case":"probe_right_full_wrong"},{"id":"dev_matched_005012","premise":"These rules were not used extensively.","hypothesis":"These rules were used often and in high frequency.","genre":"government","gold":2,"full":2,"probe":1,"case":"full_right_probe_wrong"},{"id":"dev_matched_004336","premise":"yeah um gosh i think it was only like three and a half pounds and for me that's big that's why i'm saying i love to go fishing because i've never caught anything really really big um so because it's always been you know in the on a lake and uh i know they have bigger fish than that but you know three and a half pounds and that was huge for me","hypothesis":"It was just a few pounds.","genre":"telephone","gold":0,"full":2,"probe":2,"case":"both_wrong"},{"id":"dev_matched_001258","premise":"Snap Judgment","hypothesis":"Some judgments about race are made very quickly.","genre":"slate","gold":1,"full":1,"probe":0,"case":"full_right_probe_wrong"},{"id":"dev_matched_004535","premise":"They're taking us away this morning.","hypothesis":"We will not be leaving until tomorrow.","genre":"fiction","gold":2,"full":0,"probe":2,"case":"probe_right_full_wrong"},{"id":"dev_matched_006839","premise":"Calcutta seems to be the only other production center having any pretensions to artistic creativity at all, but ironically you're actually more likely to see the works of Satyajit Ray or Mrinal Sen shown in Europe or North America than in India itself.","hypothesis":"It is ironic that you stand a better chance of seeing the work of Mrinal Sen or Satyajit Ray in North America or Europe than you do of seeing it in India. ","genre":"travel","gold":0,"full":0,"probe":1,"case":"full_right_probe_wrong"},{"id":"dev_matched_004592","premise":"but you know they kids seem like when they get ten or twelve years old they fall out of that and and they don't follow it at all you know there're very few scouts go on and become Eagle Scouts and and i don't know what the high rank is for the gals but","hypothesis":"The highest rank for Girl Scouts is Hawk Scout.","genre":"telephone","gold":1,"full":2,"probe":1,"case":"probe_right_full_wrong"},{"id":"dev_matched_007494","premise":"The four Javis children? asked Severn.","hypothesis":"You have to ask Severn about the four Jarvis children.","genre":"fiction","gold":2,"full":2,"probe":0,"case":"full_right_probe_wrong"},{"id":"dev_matched_006118","premise":"I'm confused.","hypothesis":"I don't understand.  ","genre":"slate","gold":0,"full":0,"probe":2,"case":"full_right_probe_wrong"},{"id":"dev_matched_002266","premise":"Executives do so by examining their internal environments and asking a series of questions about the problems that need fixing, how information technology and management can help, and how a CIO might best fit within their management structures to guide technology solutions.","hypothesis":"Executives should not consider how information technology is currently used when crafting a CIO.","genre":"government","gold":2,"full":2,"probe":2,"case":"both_right"},{"id":"dev_matched_003646","premise":"Larger ski resorts are 90 minutes away.","hypothesis":"If we travel for 90 minutes, we could arrive at larger ski resorts.","genre":"travel","gold":0,"full":1,"probe":0,"case":"probe_right_full_wrong"},{"id":"dev_matched_001989","premise":"More than half of 800,000 native islanders are children, and the mother is traditionally responsible for bringing them up, handling the money, and making key domestic decisions.","hypothesis":"The father is responsable for most of the raising of children in native islander families.","genre":"travel","gold":2,"full":2,"probe":0,"case":"full_right_probe_wrong"},{"id":"dev_matched_005332","premise":"David Cope, a professor of music at the University of California at Santa Cruz, claims to have created a 42 nd Mozart symphony.","hypothesis":"Music Professor David Cope who specializes in Mozart's music claims to have created Mozart's 42nd symphony.","genre":"slate","gold":0,"full":2,"probe":0,"case":"probe_right_full_wrong"},{"id":"dev_matched_001174","premise":"Against his own advice, Ca'daan dared to stare off the edge once as they neared the end.","hypothesis":"He stared off the edge at the beginning.","genre":"fiction","gold":2,"full":0,"probe":2,"case":"probe_right_full_wrong"},{"id":"dev_matched_009516","premise":"There are a number of expensive jewelry and other duty-free shops, all with goods priced in US dollars (duty-free goods must always be paid for in foreign currency).","hypothesis":"Be sure to bring currencies other than the US dollar when buying goods from the duty-free shops.","genre":"travel","gold":0,"full":1,"probe":0,"case":"probe_right_full_wrong"},{"id":"dev_matched_000986","premise":"yeah i have too and i found it real interesting but","hypothesis":"I have also, and I found it boring. ","genre":"telephone","gold":2,"full":2,"probe":2,"case":"both_right"},{"id":"dev_matched_002379","premise":"Although this award will now be handed out annually, Bailey was selected for several years of his commitment.","hypothesis":"Bailey may have won several times, but it was a humbling experience each time the award was given to him.","genre":"government","gold":1,"full":1,"probe":1,"case":"both_right"},{"id":"dev_matched_000790","premise":"He saw Stark buried under the earth, screaming for a mercy or death that would never come and crawling out of the rock decades later.","hypothesis":"Stark got buried in a big hole.","genre":"fiction","gold":1,"full":0,"probe":1,"case":"probe_right_full_wrong"},{"id":"dev_matched_009034","premise":"There were maybe three hundred people present.","hypothesis":"Only 3 people came.","genre":"fiction","gold":2,"full":2,"probe":2,"case":"both_right"},{"id":"dev_matched_006477","premise":"Nash showed up for an MIT New Year's Eve party clad only in a diaper.","hypothesis":"Nash showed up in a suit.","genre":"slate","gold":2,"full":2,"probe":0,"case":"full_right_probe_wrong"},{"id":"dev_matched_003374","premise":"And put like that, she added confidentially to Tommy, \"nobody could boggle at the expense!\" Nobody did, which was the great thing.","hypothesis":"People boggled at the expense.","genre":"fiction","gold":2,"full":0,"probe":0,"case":"both_wrong"},{"id":"dev_matched_003849","premise":"they just didn't watch him on TV","hypothesis":"They watched him at the movies. ","genre":"telephone","gold":1,"full":2,"probe":1,"case":"probe_right_full_wrong"},{"id":"dev_matched_009264","premise":"You did, didn't you?\"","hypothesis":"You didn't mean to do that, did you?","genre":"fiction","gold":1,"full":2,"probe":1,"case":"probe_right_full_wrong"},{"id":"dev_matched_009488","premise":"Justice Kennedy does not care what law librarians across the country do with all the Supreme Court Reporters from 1790 through 1998.","hypothesis":"Justice Kennedy thinks all  the Supreme Court Reporters from 1790 to 1998 should be on display.","genre":"slate","gold":2,"full":1,"probe":0,"case":"both_wrong"},{"id":"dev_matched_007520","premise":"The Romans built roads and established towns, including the towns of Palmaria (Palma) and Pollentia (near present-day Alc??dia).","hypothesis":"The Romans established several towns over the course of their history.","genre":"travel","gold":0,"full":0,"probe":1,"case":"full_right_probe_wrong"},{"id":"dev_matched_007583","premise":"okay and and i think we just hang up i don't think we have to do anything else","hypothesis":"We need to wait until they tell us what to do. ","genre":"telephone","gold":2,"full":1,"probe":1,"case":"both_wrong"},{"id":"dev_matched_000592","premise":"Miller claimed the First Amendment (right to freedom of speech and association) rather than taking the Fifth (right against self-incrimination).","hypothesis":"The man cited the Fourth Amendment.","genre":"slate","gold":2,"full":2,"probe":0,"case":"full_right_probe_wrong"},{"id":"dev_matched_005216","premise":"Supreme Court agreed Monday to hear a Washington case challenging the widespread practice of pooling client money held by lawyers and using the interest to pay for legal services for the poor.","hypothesis":"The Supreme Court refused to hear a case about pooling client money.","genre":"government","gold":2,"full":2,"probe":2,"case":"both_right"},{"id":"dev_matched_008856","premise":"One he broke back to about the length of his forearm.","hypothesis":"He snapped something to be as long as his forearm.","genre":"fiction","gold":0,"full":1,"probe":0,"case":"probe_right_full_wrong"},{"id":"dev_matched_002430","premise":"It has served as a fortress for the Gallo-Romans, the Visigoths, Franks, and medieval French (you can see the layers of their masonry in the ramparts).","hypothesis":"The fortress has been knocked down several times.","genre":"travel","gold":1,"full":1,"probe":1,"case":"both_right"},{"id":"dev_matched_002325","premise":"But there's John ”and Miss Howard, surely they were speaking the truth?\"","hypothesis":"I would trust them with my life.","genre":"fiction","gold":1,"full":1,"probe":1,"case":"both_right"},{"id":"dev_matched_007845","premise":"These days, newspaper writers are no longer allowed the kind of license he took.","hypothesis":"Newspaper writes can't take the kind of license that he did.","genre":"slate","gold":0,"full":0,"probe":0,"case":"both_right"},{"id":"dev_matched_001466","premise":"A newly unified Christian Spain under the Catholic Monarchs, Ferdinand and Isabella, completed the Reconquest, defeating the only Moorish enclave left on the Iberian peninsula, Granada, in 1492.","hypothesis":"Ferdinand and Isabella completed the Reconquest to establish a Muslim Spain.","genre":"travel","gold":2,"full":2,"probe":0,"case":"full_right_probe_wrong"},{"id":"dev_matched_008129","premise":"I've always jumped on sentiment and here I am being more sentimental than anybody.","hypothesis":"I'm being the most sentimental of all, which isn't normal.","genre":"fiction","gold":0,"full":1,"probe":0,"case":"probe_right_full_wrong"},{"id":"dev_matched_004915","premise":"Waterloo.","hypothesis":"In the Battle of Waterloo.","genre":"fiction","gold":0,"full":1,"probe":0,"case":"probe_right_full_wrong"},{"id":"dev_matched_005615","premise":", number of parks or acres of land) rather than in terms of historical cost.","hypothesis":"Park land tends to be less valuable than urban land.","genre":"government","gold":1,"full":1,"probe":1,"case":"both_right"},{"id":"dev_matched_002228","premise":"do you really romance","hypothesis":"Do you really love him?","genre":"telephone","gold":1,"full":2,"probe":2,"case":"both_wrong"},{"id":"dev_matched_004661","premise":"In addition, because funding is secured on an","hypothesis":"If the funding isn't secured, there's no way to go on.","genre":"government","gold":1,"full":2,"probe":1,"case":"probe_right_full_wrong"},{"id":"dev_matched_003829","premise":"When a GAGAS attestation engagement is the basis for an auditor's subsequent report under the AICPA standards, it would be advantageous to users of the subsequent report for the auditor's report to include the information on compliance with laws and regulations and internal control that is required by GAGAS but not required by AICPA standards.","hypothesis":"The report is required by GAGAS but not AICPA.","genre":"government","gold":0,"full":0,"probe":2,"case":"full_right_probe_wrong"},{"id":"dev_matched_006158","premise":"She admits to Dorcas, 'I don't know what to do; scandal between husband and wife is a dreadful thing.' At 4 o'clock she has been angry, but completely mistress of herself. ","hypothesis":"She did not admit anything while speaking to Dorcas.","genre":"fiction","gold":2,"full":2,"probe":2,"case":"both_right"},{"id":"dev_matched_002120","premise":"and these poor guys out there uh trying to uphold the law um i don't know i kind of think they should bring back capital punishment","hypothesis":"It might be beneficial to start using capital punishment again.","genre":"telephone","gold":0,"full":1,"probe":0,"case":"probe_right_full_wrong"},{"id":"dev_matched_005623","premise":"I felt like a rat.","hypothesis":"I felt great.","genre":"fiction","gold":2,"full":2,"probe":2,"case":"both_right"},{"id":"dev_matched_009007","premise":"Like Arabs and Jews, Diamond warns, Koreans and Japanese are joined by blood yet locked in traditional enmity.","hypothesis":"Koreans and Japanese have no tension between them.","genre":"slate","gold":2,"full":2,"probe":2,"case":"both_right"},{"id":"dev_matched_007747","premise":"Our work has also shown that agencies can do a better job of providing incentives to encourage employees to improve performance and achieve results.","hypothesis":"Agencies are already doing the best job possible assigning incentives.","genre":"government","gold":2,"full":1,"probe":2,"case":"probe_right_full_wrong"},{"id":"dev_matched_005045","premise":"More than half of 800,000 native islanders are children, and the mother is traditionally responsible for bringing them up, handling the money, and making key domestic decisions.","hypothesis":"The mother is responsible for the raising of the native islander children.","genre":"travel","gold":0,"full":1,"probe":0,"case":"probe_right_full_wrong"},{"id":"dev_matched_008563","premise":"A lack of sleep can always be remedied later, a Madrile??o might tell you, as he tops off a late night with early-morning chocolate con curros (a fried-dough and chocolate snack ideal for absorbing alcohol) on the way home for a shower and then continues on to work.","hypothesis":"Madrid has a curfew that states that every citizen needs to be at home after 9PM.","genre":"travel","gold":2,"full":1,"probe":2,"case":"probe_right_full_wrong"},{"id":"dev_matched_004623","premise":"Part 2), Confidentiality of Alcohol and Drug Abuse Patient Records.","hypothesis":"Drug and alcohol patient records should be confidential","genre":"government","gold":0,"full":0,"probe":1,"case":"full_right_probe_wrong"},{"id":"dev_matched_008151","premise":"Sixty percent of Americans are frustrated and angry with the health-care system, and 70 percent favor federal intervention.","hypothesis":"A majority of Americans are not happy with the health-care system.","genre":"slate","gold":0,"full":0,"probe":1,"case":"full_right_probe_wrong"},{"id":"dev_matched_000373","premise":"Or to judge by the  Failing to nurse at night can lead to painful engorgement or even breast infection.","hypothesis":"Mothers should nurse at night.","genre":"slate","gold":0,"full":2,"probe":2,"case":"both_wrong"},{"id":"dev_matched_000900","premise":"Carmel Man, a relation of the Neanderthal family, lived here 600,000 years ago.","hypothesis":"Carmel Man isn't alive today.","genre":"travel","gold":0,"full":2,"probe":0,"case":"probe_right_full_wrong"},{"id":"dev_matched_004740","premise":"I entered her shack, opening the painted door covered in runes of warding.","hypothesis":"I entered the shack, despite the runes of warding painted over the door.","genre":"fiction","gold":0,"full":2,"probe":0,"case":"probe_right_full_wrong"},{"id":"dev_matched_004335","premise":"On Samothrakia you can climb to the summit of Mount Fengari, where the God Poseidon watched the Trojan War reach its tragic climax.","hypothesis":"Climbing the summit of Mount Fengari takes around two hours, or you can take a shuttle bus and experience Poseidon's view.","genre":"travel","gold":1,"full":1,"probe":1,"case":"both_right"}]};
+
+const CLS = ["ent","neu","con"];
+let DATA = SAMPLE;
+let filter = "all";
+let selected = null;
+
+const listEl = document.getElementById("list");
+const countEl = document.getElementById("count");
+const cardEl = document.getElementById("card");
+
+function visible(){
+  const ex = DATA.examples;
+  return filter === "all" ? ex : ex.filter(e => e.case === filter);
+}
+
+function renderList(){
+  const rows = visible();
+  listEl.innerHTML = "";
+  rows.forEach(e => {
+    const li = document.createElement("li");
+    li.setAttribute("role","option");
+    li.setAttribute("tabindex","0");
+    li.setAttribute("aria-selected", selected && selected.id === e.id ? "true" : "false");
+    const g = document.createElement("span");
+    g.className = "genre"; g.textContent = e.genre;
+    const h = document.createElement("span");
+    h.className = "htext"; h.textContent = e.hypothesis;
+    li.append(g,h);
+    li.addEventListener("click", () => select(e));
+    li.addEventListener("keydown", ev => {
+      if(ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); select(e); }
+    });
+    listEl.appendChild(li);
+  });
+  countEl.textContent = rows.length + (rows.length === 1 ? " example" : " examples");
+}
+
+function chip(labelIdx){
+  return `<span class="chip ${CLS[labelIdx]}">${DATA.labels[labelIdx]}</span>`;
+}
+
+function mark(correct){
+  return correct
+    ? '<span class="mark ok">matches the gold label</span>'
+    : '<span class="mark no">wrong</span>';
+}
+
+function readout(e){
+  const f = e.full === e.gold, p = e.probe === e.gold;
+  if(f && !p) return "The premise carried this one. Without it the probe fell back on how the hypothesis is worded and missed.";
+  if(!f && p) return "The probe landed on the right label without ever seeing the premise. That is the artifact doing the work, not inference \u2014 it happened to agree with the gold label here.";
+  if(f && p) return "Both correct. The hypothesis alone was enough, so this pair tells us little about whether the premise was used.";
+  return "Both wrong. Neither the premise nor the hypothesis wording pointed at the gold label.";
+}
+
+function select(e){
+  selected = e;
+  const f = e.full === e.gold, p = e.probe === e.gold;
+  cardEl.innerHTML = `
+    <div class="pairs">
+      <div class="row"><div class="rowkey">Premise</div><div class="rowval">${esc(e.premise)}</div></div>
+      <div class="row"><div class="rowkey">Hypothesis</div><div class="rowval">${esc(e.hypothesis)}</div></div>
+      <div class="gold"><span class="goldkey">Gold label</span>${chip(e.gold)}</div>
+    </div>
+    <div class="models">
+      <div class="model">
+        <p class="mname">Fine-tuned DistilBERT</p>
+        <p class="msees">Reads both texts</p>
+        <div class="input">
+          <div class="ikey">Premise</div>
+          <div class="ival">${esc(e.premise)}</div>
+        </div>
+        <div class="verdict">${chip(e.full)} ${mark(f)}</div>
+      </div>
+      <div class="model">
+        <p class="mname">Hypothesis-only probe</p>
+        <p class="msees">Same architecture, same training rows, premise removed</p>
+        <div class="input">
+          <div class="ikey">Premise</div>
+          <div class="ival redacted">${esc(e.premise)}</div>
+        </div>
+        <div class="verdict">${chip(e.probe)} ${mark(p)}</div>
+      </div>
+    </div>
+    <div class="readout">${readout(e)}</div>
+  `;
+  renderList();
+}
+
+function esc(s){
+  return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+}
+
+document.querySelectorAll("button.filter").forEach(b => {
+  b.addEventListener("click", () => {
+    filter = b.dataset.case;
+    document.querySelectorAll("button.filter").forEach(x =>
+      x.setAttribute("aria-pressed", String(x === b)));
+    renderList();
+  });
+});
+
+renderList();
+</script>
+</body>
+</html>
